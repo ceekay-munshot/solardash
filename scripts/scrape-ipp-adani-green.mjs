@@ -41,7 +41,7 @@ if (!API_KEY) {
   process.exit(2);
 }
 
-const FIRECRAWL = 'https://api.firecrawl.dev/v1/scrape';
+const FIRECRAWL = 'https://api.firecrawl.dev/v2/scrape';
 
 /* ─── Output schema (what this script writes to data/ipp-adani-green.json)
    All strings match the shape expected by the KPI card / table cells in
@@ -78,10 +78,10 @@ const FIRECRAWL = 'https://api.firecrawl.dev/v1/scrape';
 
 async function fcScrape(url, { schema, prompt, waitFor = 2000 } = {}) {
   const formats = ['markdown'];
-  const body = { url, formats, onlyMainContent: true, timeout: 60000, waitFor };
+  // maxAge 0: v2 defaults to a cache up to 2 days old; v1 always fetched fresh.
+  const body = { url, formats, onlyMainContent: true, timeout: 60000, waitFor, maxAge: 0 };
   if (schema) {
-    formats.push('extract');
-    body.extract = { schema, prompt };
+    formats.push({ type: 'json', schema, prompt });
   }
 
   const resp = await fetch(FIRECRAWL, {
@@ -97,7 +97,7 @@ async function fcScrape(url, { schema, prompt, waitFor = 2000 } = {}) {
     throw new Error(payload.error || payload.message || `HTTP ${resp.status}`);
   }
   const d = payload.data || {};
-  return { markdown: d.markdown || '', extracted: d.extract ?? d.json ?? null };
+  return { markdown: d.markdown || '', extracted: d.json ?? d.extract ?? null };
 }
 
 /* ─── Source 1: Adani Green investor presentations listing ─────────────── */
