@@ -33,11 +33,11 @@ if (!API_KEY) {
   process.exit(2);
 }
 
-const FIRECRAWL_ENDPOINT = 'https://api.firecrawl.dev/v1/scrape';
+const FIRECRAWL_ENDPOINT = 'https://api.firecrawl.dev/v2/scrape';
 
 /* ─── Firecrawl wrapper ─────────────────────────────────────────────────────
-   Uses v1 scrape with markdown + extract (JSON schema) when a schema is
-   provided. Returns { markdown, extracted } or throws.
+   Uses v2 scrape with markdown + a json format (JSON schema) when a schema
+   is provided. Returns { markdown, extracted } or throws.
    ─────────────────────────────────────────────────────────────────────────── */
 async function firecrawlScrape(url, { schema, prompt, waitFor = 0 } = {}) {
   const formats = ['markdown'];
@@ -46,11 +46,11 @@ async function firecrawlScrape(url, { schema, prompt, waitFor = 0 } = {}) {
     formats,
     onlyMainContent: true,
     timeout: 60000,
+    maxAge: 0, // v2 defaults to a cache up to 2 days old; v1 always fetched fresh
   };
   if (waitFor) body.waitFor = waitFor;
   if (schema) {
-    formats.push('extract');
-    body.extract = { schema, prompt };
+    formats.push({ type: 'json', schema, prompt });
   }
 
   const resp = await fetch(FIRECRAWL_ENDPOINT, {
@@ -74,7 +74,7 @@ async function firecrawlScrape(url, { schema, prompt, waitFor = 0 } = {}) {
   const data = payload.data || {};
   return {
     markdown:  data.markdown || '',
-    extracted: data.extract ?? data.json ?? data.llm_extraction ?? null,
+    extracted: data.json ?? data.extract ?? data.llm_extraction ?? null,
   };
 }
 
@@ -252,7 +252,7 @@ const SOURCES = [
 
 const out = {
   scrapedAt: new Date().toISOString(),
-  scraper:   'firecrawl v1',
+  scraper:   'firecrawl v2',
   sources:   {},
 };
 

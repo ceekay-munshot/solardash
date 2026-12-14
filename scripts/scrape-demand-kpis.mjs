@@ -41,17 +41,18 @@ if (!API_KEY) { console.error('FIRECRAWL_API_KEY required'); process.exit(2); }
    ══════════════════════════════════════════════════════════════════════════ */
 async function fc(url, { schema, prompt, waitFor = 3000 } = {}) {
   const formats = ['markdown'];
-  const body    = { url, formats, onlyMainContent: true, waitFor, timeout: 60000 };
-  if (schema) { formats.push('extract'); body.extract = { schema, prompt }; }
+  // maxAge 0: v2 defaults to a cache up to 2 days old; v1 always fetched fresh.
+  const body    = { url, formats, onlyMainContent: true, waitFor, timeout: 60000, maxAge: 0 };
+  if (schema) formats.push({ type: 'json', schema, prompt });
 
-  const r = await fetch('https://api.firecrawl.dev/v1/scrape', {
+  const r = await fetch('https://api.firecrawl.dev/v2/scrape', {
     method: 'POST',
     headers: { Authorization: `Bearer ${API_KEY}`, 'Content-Type': 'application/json' },
     body:    JSON.stringify(body),
   });
   const p = await r.json().catch(() => ({}));
   if (!r.ok || p.success === false) throw new Error(p.error || `HTTP ${r.status}`);
-  return { md: (p.data||{}).markdown || '', x: (p.data||{}).extract ?? null };
+  return { md: (p.data||{}).markdown || '', x: (p.data||{}).json ?? (p.data||{}).extract ?? null };
 }
 
 function firstUrl(md, re) {
